@@ -1,3 +1,8 @@
 Declaración de uso de IA:
-- 
+- Se usó Gemini Neon (Medium) como tutor para explicar fundamentos sintácticos de Prolog, revisar predicados y analizar errores de ejecución.
 
+1.c. Al agregar prela(ci4721, ma1111) se crea un ciclo en el grafo de prelaciones, así que al pedir todas las respuestas de prelacion_total(ma1111, X) con ; Prolog devuelve materias válidas al principio pero nunca termina y empieza a repetirlas infinitamente. En el árbol de búsqueda esto pasa porque Prolog explora en profundidad, entonces al bajar por la regla recursiva y llegar a ci4721, esa conexión vuelve a llevar a ma1111 y abre una rama infinita. En cambio, prelacion_total(ci3661, ma1111) responde false de inmediato, porque ci3661 no prela a ninguna materia. Tanto el caso base como prela(ci3661, C) fallan enseguida y la búsqueda se corta antes de llegar al ciclo.
+
+Si se invierte el orden de las dos cláusulas de prelacion_total (poniendo la recursiva antes del caso base), prelacion_total(ma1111, X) alcanza a devolver ma1112 porque ma1112 no tiene salidas y hace backtracking al caso base, pero al pasar a ci2525 siempre entra primero en la recursión y se queda bajando sin fin por el ciclo hasta colgarse. Para prelacion_total(ci3661, ma1111) no cambia nada y sigue dando false de una vez porque prela(ci3661, C) falla al principio.
+
+Si en cambio se invierte el orden de los objetivos en la cláusula recursiva (prelacion_total(C, B), prela(A, C)), aparece recursión por la izquierda porque se llama de nuevo a prelacion_total antes de ligar C. Con prelacion_total(ma1111, X) primero salen las prelaciones directas por el caso base, pero luego al entrar a la recursión con C y X libres sigue profundizando sin terminar. Y con prelacion_total(ci3661, ma1111) ahora sí se cuelga en vez de dar false, porque al fallar el caso base se queda buscando C infinitamente en prelacion_total(C, ma1111) antes de poder revisar que no existe ningún prela(ci3661, C).
