@@ -12,3 +12,43 @@ Si en cambio se invierte el orden de los objetivos en la cláusula recursiva (pr
 2.e. companeros(madoka, homura) tiene éxito dos veces porque comparten dos materias (ci2613 y ci3661). Primero Prolog encuentra la coincidencia con ci2613, comprueba que madoka \== homura y devuelve true. Luego, al pedir más con ;, hace backtracking, encuentra ci3661 y vuelve a devolver true.
 
 Si la condición E1 \== E2 se pone al principio de la regla en vez de al final, el comportamiento de companeros(X, Y) cambia totalmente. Con E1 \== E2 al final, primero cursa/2 liga X y Y a estudiantes concretos y luego se descartan los casos donde son el mismo, así que solo salen pares de estudiantes distintos. En cambio, si E1 \== E2 va al principio, cuando se evalúa companeros(X, Y) con dos variables libres, \== compara los términos sin ligarlos y da true porque X y Y son variables distintas en ese momento. Luego cursa(X, M) y cursa(Y, M) pueden ligarlas al mismo átomo y aparecen respuestas incorrectas como X = madoka, Y = madoka, X = homura, Y = homura, etc.
+
+3.c. Con mi carnet (20-10479), D = [2,0,1,0,4,7,9] y su compresión es C = [2-1,0-1,1-1,0-1,4-1,7-1,9-1].
+
+Para comprimir/2:
+
+(+,+) ?- comprimir([2,0,1,0,4,7,9], [2-1,0-1,1-1,0-1,4-1,7-1,9-1]).
+Respuesta: true.
+Porque como todos los dígitos consecutivos de D son distintos, en cada paso entra en la cuarta cláusula (A \== B) hasta llegar al caso base [9], y el resultado unifica exactamente con C.
+
+(+,-) ?- comprimir([2,0,1,0,4,7,9], C).
+Respuesta: C = [2-1, 0-1, 1-1, 0-1, 4-1, 7-1, 9-1].
+Porque es el modo principal del predicado, la lista de entrada ya instanciada decide en cada paso entre la tercera o cuarta cláusula y va armando C al regresar de la recursión.
+
+(-,+) ?- comprimir(L, [2-1,0-1,1-1,0-1,4-1,7-1,9-1]).
+Respuesta: no termina (se cuelga).
+Porque con L libre, la tercera cláusula comprimir([A, A | Resto], [A-N1 | Cola]) unifica con el primer par (A = 2, N1 = 1) y llama recursivamente a comprimir([2 | Resto], [2-N | Cola]) con N sin instanciar antes de evaluar N1 is N + 1, entrando en una recursión infinita sobre sí misma.
+
+(-,-) ?- comprimir(L, C).
+Respuesta: L = [], C = [] ; L = [_A], C = [_A-1] ; L = [_A, _A], C = [_A-2] ; L = [_A, _A, _A], C = [_A-3] ... (infinitas respuestas).
+Porque primero entrega los dos casos base y luego entra en la tercera cláusula, generando corridas de un solo elemento repetido cada vez más largas sin llegar nunca a la cuarta cláusula.
+
+Para expandir/2:
+
+(+,+) ?- expandir([2-1,0-1,1-1,0-1,4-1,7-1,9-1], [2,0,1,0,4,7,9]).
+Respuesta: true.
+Porque cada par tiene cantidad 1, así que solo aplica la segunda cláusula verificando cada elemento contra D hasta [], mientras la tercera falla en 1 > 1.
+
+(+,-) ?- expandir([2-1,0-1,1-1,0-1,4-1,7-1,9-1], L).
+Respuesta: L = [2, 0, 1, 0, 4, 7, 9].
+Porque es el modo principal de expandir/2, como todas las cantidades vienen instanciadas, recorre la lista comprimida con la segunda cláusula y construye L en una sola respuesta.
+
+(-,+) ?- expandir(C, [2,0,1,0,4,7,9]).
+Respuesta: C = [2-1, 0-1, 1-1, 0-1, 4-1, 7-1, 9-1] ; ERROR: Arguments are not sufficiently instantiated (en >/2).
+Porque la segunda cláusula encuentra primero la solución con todos los conteos en 1, pero al pedir más respuestas con ; el backtracking entra en la tercera cláusula donde N es una variable libre y N > 1 lanza error de instanciación.
+
+(-,-) ?- expandir(C, L).
+Respuesta: C = [], L = [] ; C = [_A-1], L = [_A] ; C = [_A-1, _B-1], L = [_A, _B] ; C = [_A-1, _B-1, _C-1], L = [_A, _B, _C] ... (infinitas respuestas).
+Porque después del caso base [], la segunda cláusula genera listas arbitrariamente largas de pares con cantidad 1 sin agotar nunca esa rama.
+
+Sí se puede escribir un solo predicado que funcione bien en los modos (+,-) y (-,+), pero para lograrlo habría que eliminar lo que rompe la reversibilidad en mi código, es decir, la aritmética tradicional con is y > (que exige tener los números instanciados) y la comparación \== (que evalúa sin esperar a que las variables se liguen). Cambiando la aritmética por restricciones relacionales (como #= y #> de library(clpfd), o usando length/2 para relacionar la cantidad con la corrida), sustituyendo \== por dif/2 para posponer la desigualdad hasta que los elementos estén ligados, y evitando la recursión infinita cuando la primera lista es libre, un único predicado puede comprimir en (+,-) y expandir en (-,+).
